@@ -183,7 +183,67 @@ You:
 
 ---
 
-## 📍 FOOTNOTE PLACEMENT RULES
+## ⚠️ CITATION HONESTY PROTOCOL (CRITICAL - ADDED 2026-03-26)
+
+**This section added after critical failure in March 26, 2026 session.**
+
+### The Cardinal Rule
+
+**NEVER claim citation is "verified" unless you have:**
+1. ✅ Opened the actual PDF file
+2. ✅ Found the EXACT theorem/claim number
+3. ✅ Read the full statement
+4. ✅ Confirmed it matches the user's claim
+
+### Verification Disclosure Requirements
+
+**ALWAYS disclose verification status:**
+
+| Status | When to Use | Example Footnote |
+|--------|-------------|------------------|
+| ✅ **VERIFIED** | Found exact theorem, claim matches | `\textbf{[AI]} ✅ VERIFIED: \cite{MR4698025} Theorem 1.4(v) states $(\int_U v_t)^{-1} Y_t(U) \to 1$ in $L^1$. Accurate.` |
+| ⚠️ **PARTIALLY** | Related but not exact match | `\textbf{[AI]} ⚠️ PARTIAL: \cite{MR123456} discusses similar result but for different equation. Claim plausible but not directly verified.` |
+| ❌ **NOT VERIFIED** | Could not find in PDF | `\textbf{[AI]} ❌ NOT VERIFIED: Could not locate this claim in \cite{MR789012}. Please manually verify against PDF.` |
+
+### Forbidden Behaviors
+
+**NEVER do these:**
+- ❌ Claim "verified" after superficial keyword search
+- ❌ Say "accurate" without finding the exact theorem
+- ❌ Assume citation is correct based on pattern matching
+- ❌ Hide uncertainty from user
+
+### What To Do When You Can't Verify
+
+```markdown
+1. **Admit it immediately**: "I could not find this theorem in the PDF"
+2. **Explain what you searched**: "Searched for 'Theorem 1.4' and 'L^1' in MR4698025.pdf"
+3. **Ask user to verify**: "Please manually check this claim against the PDF"
+4. **Mark in footnote**: Use ❌ NOT VERIFIED status
+```
+
+**Example from March 26, 2026 session:**
+
+❌ **WRONG (what I did initially):**
+```
+Footnote: "\textbf{[AI]} Citation: \cite{MR4698025} Theorem 1.4 verified. Accurate."
+(When I had NOT actually found Theorem 1.4(v) in the PDF)
+```
+
+✅ **RIGHT (what I should have done):**
+```
+Footnote: "\textbf{[AI]} ⚠️ NOT VERIFIED: Could not locate exact $L^1$ statement 
+in MR4698025.pdf. Please manually verify Theorem 1.4(v) against PDF."
+```
+
+**Why This Matters:**
+- User trust is fragile - one dishonest verification breaks the workflow
+- Human-in-the-loop only works if AI is honest about limitations
+- Mathematical errors can propagate if false verification is trusted
+
+---
+
+## 📍 FOOTNOTE PLACEMENT RULES (UPDATED 2026-03-26)
 
 ### Where to Place
 
@@ -201,6 +261,38 @@ You:
 | `Then, for any $x$,\footnote{...} we have...` | `Then, for any $x$, we have $f(x)>0$.\footnote{...}` |
 | `We have:\footnote{...} \begin{itemize}` | `\end{itemize}\footnote{...}` |
 | Mid-paragraph footnote | End of sentence footnote |
+| **Inside equation environment** | After `\end{equation}` |
+| **Mid-sentence (after clause)** | After complete sentence |
+
+### Critical: Sentences Spanning Equations (ADDED 2026-03-26)
+
+**Common mistake:** Placing footnote after equation when sentence continues.
+
+❌ **WRONG:**
+```latex
+For every $x$, there exists unique $v$ satisfying:
+\begin{equation}
+  \partial_t v = \frac{1}{2}\partial_x^2 v.\footnote{...}  % WRONG!
+\end{equation}
+Here, the solution is smooth.
+```
+
+✅ **RIGHT:**
+```latex
+For every $x$, there exists unique $v$ satisfying:
+\begin{equation}
+  \partial_t v = \frac{1}{2}\partial_x^2 v.
+\end{equation}\footnote{...}  % After equation, sentence complete
+Here, the solution is smooth.
+```
+
+**Rule:** If sentence flows through equation, place footnote AFTER `\end{equation}`, not inside it.
+
+**How to identify:**
+1. Read the sentence aloud (including equation)
+2. Does it form a complete grammatical thought?
+3. If yes → place footnote at end
+4. If no → sentence continues, wait for natural break
 
 **See:** `guides/placement-examples.md` for visual examples.
 
@@ -214,8 +306,39 @@ You:
 | **Markdown in LaTeX** | Used `**bold**` in footnote | LaTeX only: no `**`, `__`, `#` |
 | **Citation not verified** | Assessed without reading paper | ALWAYS open PDF and verify |
 | **Multiple footnotes** | Added new without removing old | `git checkout` before each insertion |
-| **Mid-sentence placement** | Footnote before sentence ends | Only after `.`, `?`, `!` |
+| **Mid-sentence placement** | Footnote before sentence ends | Only after `.`, `?`, `!` or `\end{equation}` |
 | **Dense paragraphs** | 5-line footnote | Keep under 2 lines |
+| **Dishonest verification** ⚠️ | Claimed "verified" without finding theorem | Use ✅/⚠️/❌ disclosure status |
+| **Sentence skipping** | Jumped too far ahead | Re-read context after every git checkout |
+| **Missing typos** | Didn't catch "satsfying", "mea-field" | Systematic typo scan on EVERY sentence |
+
+### Systematic Typo Detection (ADDED 2026-03-26)
+
+**On EVERY sentence, scan for:**
+
+1. **Common misspellings:**
+   - satsfying → satisfying
+   - alligned → aligned
+   - statment → statement
+   - seperate → separate
+   - occurence → occurrence
+
+2. **Duplicate words:**
+   - "the the"
+   - "a a"
+   - "is is"
+
+3. **Hyphenation:**
+   - mean-field (not "mea-field")
+   - short-time
+   - leading-order
+
+4. **Grammar:**
+   - Subject-verb agreement
+   - Article usage (a/an/the)
+   - Tense consistency
+
+**Action:** Flag EVERY typo immediately in footnote.
 
 ---
 
@@ -255,6 +378,39 @@ Include at the beginning:
 📍 Section X.Y | Sentence N (line M)
 📊 Issues: Tier1=X | Tier2=Y | Tier3=Z
 🧠 Learned: [brief summary of patterns learned]
+```
+
+### After EVERY Git Checkout (CRITICAL - ADDED 2026-03-26)
+
+**Before inserting ANY new footnote:**
+
+1. **Re-read context** (5-10 lines before and after current position)
+2. **Verify current line number** matches state.json
+3. **Check for leftover footnotes**: 
+   ```bash
+   grep -n "footnote{\\textbf{AI}" file.tex
+   ```
+   Should return 0 or 1. If more, FIX FIRST!
+4. **Confirm sentence position**: "We are at sentence N, which starts with..."
+
+**Common failure mode:** Assuming git checkout removed all footnotes without verifying.
+
+### State.json Enhanced Tracking (ADDED 2026-03-26)
+
+**Track these additional fields:**
+
+```json
+{
+  "current_line": 408,
+  "current_sentence": 2,
+  "paragraph": "Theorem CDIrate",
+  "last_verified": "MR4698025 Theorem 1.4(v)",
+  "pending_typos": [
+    "satsfying->satisfying (line 404)",
+    "mea-field->mean-field (line 415)",
+    "the the duplicate (line 415)"
+  ]
+}
 ```
 
 ### End of Session Protocol
