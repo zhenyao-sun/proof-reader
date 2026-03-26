@@ -1,0 +1,12 @@
+{
+    "active": false,
+    "session_id": "",
+    "tex_file": "",
+    "pdf_file": "",
+    "current_line": null,
+    "state": "IDLE",
+    "last_assessment": "",
+    "timestamp": "",
+    "sentences_processed": 0,
+    "waiting_for_confirmation": false
+}

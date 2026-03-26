@@ -1,0 +1,72 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\title{Sample Paper for Proofreading Test}
+\author{Test Author}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This is a sample paper to test the LaTeX+Skim proofreading workflow.
+\end{abstract}
+
+\section{Introduction}
+
+\begin{theorem}[Existence]
+Let $X_t$ be a stochastic process satisfying the SDE
+\begin{equation}
+dX_t = b(X_t) dt + \sigma(X_t) dW_t,
+\end{equation}
+where $b$ and $\sigma$ are Lipschitz continuous with constant $L < 1$.
+Then there exists a unique strong solution.
+\end{theorem}
+
+\begin{proof}
+We apply the Banach fixed point theorem.
+Define the map $\Phi: C([0,T]) \to C([0,T])$ by
+\begin{equation}
+\Phi(X)_t = X_0 + \int_0^t b(X_s) ds + \int_0^t \sigma(X_s) dW_s.
+\end{equation}
+We need to show that $\Phi$ is a contraction.
+For $X, Y \in C([0,T])$, we have
+\begin{align}
+|\Phi(X)_t - \Phi(Y)_t| &\leq \int_0^t |b(X_s) - b(Y_s)| ds + \int_0^t |\sigma(X_s) - \sigma(Y_s)| dW_s \\
+&\leq L \int_0^t |X_s - Y_s| ds + L \int_0^t |X_s - Y_s| dW_s.
+\end{align}
+By Gronwall's inequality, this implies
+\begin{equation}
+\|\Phi(X) - \Phi(Y)\|_\infty \leq C_T \|X - Y\|_\infty,
+\end{equation}
+where $C_T = \exp(L^2 T / 2)$.
+Since $L < 1$, the map $\Phi$ is a contraction for sufficiently small $T$.
+\end{proof}
+
+\section{Uniqueness}
+
+The uniqueness follows from the same contraction argument.
+Specifically, if $X$ and $Y$ are two solutions, then their difference satisfies the same estimate.
+
+\begin{lemma}[Gronwall's Inequality]
+Let $u(t)$ be a non-negative function satisfying
+\begin{equation}
+u(t) \leq \alpha + \int_0^t \beta u(s) ds,
+\end{equation}
+where $\alpha, \beta \geq 0$.
+Then $u(t) \leq \alpha e^{\beta t}$.
+\end{lemma}
+
+\begin{proof}
+Define $v(t) = \alpha + \int_0^t \beta u(s) ds$.
+Then $v'(t) = \beta u(t) \leq \beta v(t)$, which gives $v(t) \leq v(0) e^{\beta t} = \alpha e^{\beta t}$.
+Since $u(t) \leq v(t)$, the result follows.
+\end{proof}
+
+\end{document}
