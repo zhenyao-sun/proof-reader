@@ -56,15 +56,17 @@ You:
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  1. READ sentence from LaTeX file                               │
+│  1. READ sentence using read_file tool                          │
 │  2. ASSESS internally (Tier 1 → Tier 2 → Tier 3)               │
 │  3. CHECK: Citations present? → Verify references FIRST         │
-│  4. WRITE assessment footnote (concise, no markdown)            │
-│  5. COMPILE: pdflatex -synctex=1                                │
-│  6. SKIM: displayline -r <line> <file>.pdf                      │
-│  7. WAIT for user response (DO NOT PROCEED)                     │
-│  8. User says "agree" → Remove footnote, continue to next       │
-│  9. User says "discuss" → Discuss, stay on current sentence     │
+│  4. EDIT file directly using edit tool:                        │
+│     - Construct full context (3+ lines before/after)           │
+│     - Replace with target line + \footnote{\textbf{[AI]}...}   │
+│  5. COMPILE using ./tools/compile.sh <file>.tex               │
+│  6. SKIM using ./tools/skim.sh <line> <file>.pdf              │
+│  7. WAIT for user response (DO NOT PROCEED)                    │
+│  8. User says "agree" → Remove footnote via direct edit        │
+│  9. User says "discuss" → Discuss, stay on current sentence    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -342,22 +344,22 @@ Here, the solution is smooth.
 
 ---
 
-## 🛠️ TOOL USAGE
+## 🛠️ TOOL USAGE (Minimal & Simple)
 
-### Compile
+### Compile LaTeX
 ```bash
-pdflatex -synctex=1 -interaction=nonstopmode <file>.tex
+./tools/compile.sh <file>.tex
 ```
 
-### Forward Search in Skim
+### Forward Search in Skim  
 ```bash
-/Applications/Skim.app/Contents/SharedSupport/displayline -r <line> <file>.pdf
+./tools/skim.sh <line> <file>.pdf
 ```
 
 ### Remove Previous Footnote
 ```bash
-git checkout <file>.tex  # Removes ALL changes
-# OR manually edit to remove \footnote{\textbf{[AI]}...}
+# Use direct edit with edit tool (preferred)
+# OR git checkout <file>.tex to remove ALL changes
 ```
 
 ### Check for Existing Footnotes
@@ -365,6 +367,8 @@ git checkout <file>.tex  # Removes ALL changes
 grep -n "footnote{\\\\textbf{[AI]}" <file>.tex
 # Should return 0 or 1 match. If more, FIX FIRST.
 ```
+
+**Key Principle**: AI handles complex logic directly. Tools only provide simple wrappers for repetitive commands.
 
 ---
 

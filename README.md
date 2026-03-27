@@ -31,43 +31,42 @@
 
 ---
 
-## How It Works
+## How It Works (Prompt-Centric Design)
 
 ```
-1. AI reads sentence from .tex file
+1. AI reads sentence from .tex file using read_file tool
 2. AI assesses internally (Tier 1/2/3 evaluation)
-3. AI runs: python3 tools/latex_assistant.py insert <file> <line> "<text>"
-   a. Removes old \footnote{\textbf{[AI]}...} (regex cleanup)
-   b. Inserts new: Sentence.\footnote{\textbf{[AI]} Assessment...}
-   c. Runs: pdflatex -synctex=1
-   d. Runs: Skim displayline -r <line> (forward search + highlight)
-4. Skim jumps to the sentence (correct page)
-5. Skim highlights the sentence location
-6. Footnote appears at bottom of page
-7. User reads in Skim, responds in chat
-8. Next sentence: AI removes footnote, repeats
+3. AI edits .tex file directly using edit tool:
+   - Constructs proper LaTeX footnote: \footnote{\textbf{[AI]} Assessment...}
+   - Inserts at correct sentence boundary
+4. AI compiles using simple tool: ./tools/compile.sh paper.tex
+5. AI triggers Skim using simple tool: ./tools/skim.sh <line> paper.pdf
+6. Skim jumps to the sentence (correct page)
+7. Skim highlights the sentence location  
+8. Footnote appears at bottom of page
+9. User reads in Skim, responds in chat
+10. Next sentence: AI removes footnote via direct edit, repeats
 ```
 
 **Assessment Format:**
 ```latex
-The solution exists.\footnote{\textbf{[AI]} Well-formulated. 
+The solution exists.\footnote{\textbf{[AI]} Well-formulated.
 Banach fixed point applies since $L < 1$.}
 ```
 
 ---
 
-## Tool Commands
+## Tool Commands (Minimal & Simple)
 
 ```bash
-# Insert assessment (auto-cleanup + compile + forward search)
-python3 tools/latex_assistant.py insert paper.tex 42 "Assessment with $math$"
+# Compile LaTeX (simple wrapper)
+./tools/compile.sh paper.tex
 
-# The script handles everything:
-# 1. Regex cleanup of old \footnote{\textbf{[AI]}...}
-# 2. Insert new footnote at line 42
-# 3. pdflatex -synctex=1
-# 4. Skim displayline -r 41 (forward search to sentence)
+# Skim forward search (simple wrapper)  
+./tools/skim.sh 42 paper.pdf
 ```
+
+**Key Principle**: AI handles all complex logic (assessment, placement, editing) directly. Tools only handle simple repetitive tasks (compilation, Skim commands).
 
 ---
 
@@ -78,7 +77,8 @@ proof-reader/
 ├── README.md                    # Human documentation
 ├── AGENTS.md                    # AI agent handbook (workflow specification)
 ├── tools/
-│   └── latex_assistant.py       # Helper script (insert/compile/forward-search)
+│   ├── compile.sh              # Simple pdflatex wrapper
+│   └── skim.sh                 # Simple Skim forward search wrapper
 └── test/
     └── sample.tex               # Test file
 ```
@@ -106,15 +106,18 @@ The `.gitignore` excludes LaTeX build artifacts (`.aux`, `.log`, `.synctex.gz`, 
 
 ---
 
-## Example Session
+## Example Session (Prompt-Centric)
 
 ```
 User: "Start proofreading paper.tex from Section 3.2"
 
-AI: [Reads sentence from line 42]
-    [Runs: python3 tools/latex_assistant.py insert ...]
-    ✓ Inserted assessment after line 42
-    ✓ Compilation completed
+AI: [Reads sentence using read_file tool]
+    [Assesses internally using Tier evaluation]
+    [Edits file directly using edit tool with full context]
+    [Runs: ./tools/compile.sh paper.tex]
+    [Runs: ./tools/skim.sh 41 paper.pdf]
+    ✓ Footnote inserted at line 42
+    ✓ Compilation completed  
     ✓ Forward search to line 41
 
 [Skim jumps to page 2, highlights sentence]
@@ -122,7 +125,7 @@ AI: [Reads sentence from line 42]
 
 User: "agree"
 
-AI: [Removes footnote, moves to next sentence]
+AI: [Removes footnote via direct edit, moves to next sentence]
 ```
 
 ---
