@@ -1,40 +1,47 @@
 # Footnote Format Guide
 
-**Purpose:** How to write clear, concise, readable assessment footnotes.
+**Purpose:** How to write clear, substantive, readable assessment footnotes.
 
 ---
 
 ## ⚠️ WHY THIS MATTERS
 
 From session 2026-03-26:
-- AI wrote dense paragraph footnotes (5+ lines)
-- Used markdown `**` in LaTeX (doesn't render)
-- Footnotes looked visually bad in PDF
+- AI wrote shallow "No issues" footnotes that added no value
+- AI used markdown `**` in LaTeX (doesn't render)
+- Footnotes were either too short (useless) or too long (unreadable)
 
-**Goal:** Keep footnotes under 2 lines, LaTeX-compatible, readable.
+**Goal:** Substantive mathematical assessments in 2-5 lines (longer if needed).
 
 ---
 
 ## 📏 LENGTH GUIDELINES
 
-### Target: Under 2 Lines
+### Target: As Long as Needed for Substance
 
 ```
-✅ GOOD (1-2 lines):
-\footnote{\textbf{[AI]} Definition: Standard bounded set definition. Clear. No issues.}
+✅ GOOD (substantive, 3-4 lines):
+\footnote{\textbf{[AI]} Citation: Claims \cite{MR4698025} Theorem 1.4(v) proves 
+$L^1$ convergence. Verification: Opened PDF, found theorem on p.12: states 
+$(\int_U v_t)^{-1} Y_t(U) \to 1$ in $L^1$. Match: Exact. Our $Z_t$ = their $Y_t$. 
+✅ Verified.}
 
-❌ BAD (5+ lines):
-\footnote{\textbf{[AI]} This sentence defines the bounded set concept which is 
-important for understanding the theorem. The definition uses standard notation 
-and is consistent with earlier definitions. I verified that all objects are 
-properly defined and the mathematical content is accurate. No issues.}
+❌ BAD (shallow, 1 line):
+\footnote{\textbf{[AI]} Citation: \cite{MR4698025} Theorem 1.4 verified. No issues.}
+
+❌ BAD (too long, 8+ lines):
+\footnote{\textbf{[AI]} I opened the PDF file MR4698025.pdf and searched for 
+Theorem 1.4. After reading through several pages, I found it on page 12. 
+The theorem states several equivalent conditions, and part (v) specifically 
+addresses the L^1 convergence that the author claims. The notation is slightly 
+different but the mathematical content is the same. I think this is correct.}
 ```
 
-### Why Short Matters
+### Why Substance Matters
 
-1. **PDF readability** — Long footnotes crowd the page bottom
-2. **User experience** — Quick to read, easy to scan
-3. **AI discipline** — Forces you to identify the KEY point only
+1. **User learning** — Footnotes should enhance mathematical understanding
+2. **Trust building** — Specific verification builds confidence
+3. **Error detection** — Shallow "No issues" misses mathematical problems
 
 ---
 
@@ -71,20 +78,28 @@ properly defined and the mathematical content is accurate. No issues.}
 
 ## 📝 ASSESSMENT TEMPLATE
 
+### Core Principle: Substance Over Brevity
+
+**Every assessment must address:**
+1. **CLAIM:** What mathematical claim does this sentence make?
+2. **VERIFICATION:** What did I actually check? (specific, not generic)
+3. **MATHEMATICAL QUESTIONS:** What concerns, gaps, or insights arise?
+4. **CONFIDENCE:** ✅/⚠️/❓/❌
+
 ### Basic Structure
 
 ```
-\footnote{\textbf{[AI]} <TYPE>: <DESCRIPTION>. <VERIFICATION>. <ISSUE>.}
+\footnote{\textbf{[AI]} <CLAIM>. <VERIFICATION>. <MATHEMATICAL QUESTIONS>. <CONFIDENCE>}
 ```
 
 ### Components
 
-| Component | Purpose | Example |
-|-----------|---------|---------|
-| **TYPE** | Sentence function | Definition, Citation, Notation, Claim, Transition, Remark |
-| **DESCRIPTION** | 1-phrase summary | "Standard bounded set", "Theorem 1.4 verified" |
-| **VERIFICATION** | What you checked | "All objects defined", "Reference matches" |
-| **ISSUE** | Problems or none | "No issues", "Undefined term: X" |
+| Component | Purpose | Good Example | Bad Example |
+|-----------|---------|--------------|-------------|
+| **CLAIM** | Sentence's mathematical content | "CDI rate independent of $\Phi$" | "Claim" |
+| **VERIFICATION** | Specific checks performed | "Opened MR4698025.pdf, Theorem 1.4(v) on p.12" | "Verified" |
+| **QUESTIONS** | Mathematical concerns/insights | "Why is $\Phi$ absent from PDE?" | "No issues" |
+| **CONFIDENCE** | Confidence level | ✅/⚠️/❓/❌ | (missing) |
 
 ---
 
@@ -92,35 +107,106 @@ properly defined and the mathematical content is accurate. No issues.}
 
 ### Definition
 
+**Good (substantive):**
 ```latex
-\footnote{\textbf{[AI]} Definition: CDI property formal definition. Two conditions. No issues.}
+\footnote{\textbf{[AI]} Definition: CDI property with two conditions ($Z_t(U)<\infty$ 
+for $t>0$, explosion as $t\downarrow 0$ in probability). 
+Verification: Matches Definition 1.2 in \cite{MR4698025}. 
+Question: "In probability" vs $L^1$ convergence in Theorem 1.6—check compatibility. 
+✅ Verified.}
 ```
+
+**Bad (shallow):**
+```latex
+\footnote{\textbf{[AI]} Definition: CDI property. Two conditions. No issues.}
+```
+
+---
 
 ### Citation
 
+**Good (substantive):**
+```latex
+\footnote{\textbf{[AI]} Citation: Claims \cite{MR4698025} Theorem 1.4(v) proves $L^1$ 
+convergence. Verification: Opened PDF, theorem on p.12 states 
+$(\int_U v_t)^{-1} Y_t(U) \to 1$ in $L^1$. Match: Exact. Note: Their $Y_t$ = our $Z_t$. 
+✅ Verified.}
+```
+
+**Bad (shallow):**
 ```latex
 \footnote{\textbf{[AI]} Citation: \cite{MR4698025} Theorem 1.4 verified. Accurate. No issues.}
 ```
 
+---
+
 ### Notation
 
+**Good (substantive):**
+```latex
+\footnote{\textbf{[AI]} Notation: $\bar A$ denotes closure of set $A$. 
+Verification: Consistent with usage in Section 1.1, Definition 1.1. 
+Standard notation in topology. No conflict with other uses in paper. 
+✅ Verified.}
+```
+
+**Bad (shallow):**
 ```latex
 \footnote{\textbf{[AI]} Notation: $\bar A$ denotes closure. Standard. No issues.}
 ```
 
+---
+
 ### Claim/Result
 
+**Good (substantive):**
 ```latex
-\footnote{\textbf{[AI]} Result: Characterizes explosion condition. Matches \cite{MR4698025}. No issues.}
+\footnote{\textbf{[AI]} Claim: CDI rate depends on $\Psi'(0+)$ (mean-field effect) 
+but not on $\Phi$ (ordinary branching). 
+Verification: Ordinary branching is $O(v)$, catalytic is $O(v^2)$; near $t=0$, 
+$v\to\infty$, so $v^2$ dominates. 
+Question: Is this approximation rigorous for infinite initial population? 
+See Lemma 1.8 for proof. ⚠️ Plausible, relies on Lemma 1.8.}
 ```
+
+**Bad (shallow):**
+```latex
+\footnote{\textbf{[AI]} Claim: CDI rate independence. Standard result. No issues.}
+```
+
+---
 
 ### Transition
 
+**Good (substantive):**
 ```latex
-\footnote{\textbf{[AI]} Transition: Announces generalization to SBBM. Sets up Theorem 1.6. No issues.}
+\footnote{\textbf{[AI]} Transition: Introduces PDE \eqref{PDE} to characterize CDI rate. 
+Verification: Equation matches \cite{MR1429263} (4.1) but $\Phi$ term omitted. 
+Question: Why no $\Phi(v)$ term? Ordinary branching should contribute. 
+Check if this is approximation or exact. ❓ Needs clarification.}
 ```
 
+**Bad (shallow):**
+```latex
+\footnote{\textbf{[AI]} Transition: Sets up PDE. No issues.}
+```
+
+---
+
 ### Remark
+
+**Good (substantive):**
+```latex
+\footnote{\textbf{[AI]} Remark: LCBM is SBBM special case ($\beta_0=0$, $q_1=1$). 
+Verification: With these parameters, $\Phi\equiv 0$, $\Psi(z) = \beta_c z^2$ 
+(pure catalytic, no branching). Matches LCBM definition in \cite{MR4698025}. 
+Accurate characterization. ✅ Verified.}
+```
+
+**Bad (shallow):**
+```latex
+\footnote{\textbf{[AI]} Remark: LCBM as SBBM special case. Consistent. No issues.}
+```
 
 ```latex
 \footnote{\textbf{[AI]} Remark: LCBM as SBBM special case ($\beta_0=0, q_1=1$). Consistent. No issues.}

@@ -10,6 +10,8 @@ From session 2026-03-26, the AI repeatedly failed to verify citations before ass
 
 **Rule:** EVERY sentence with `\cite{}` requires verification BEFORE assessment.
 
+**New in v8.0:** Always disclose verification status using ✅/⚠️/❓/❌ and **quote exact statements** from the source.
+
 ---
 
 ## 📋 VERIFICATION WORKFLOW
@@ -72,11 +74,46 @@ print(text)
 
 ### Step 4: Compare Claims
 
-| Sentence Claim | Reference Says | Match? |
-|----------------|----------------|--------|
-| "Z_t(U) finite iff U ∩ supp bounded" | "Y_t(U) < ∞ a.s. iff U ∩ supp(Λ,μ) bounded" | ✅ Yes (notation differs) |
-| "Theorem 1.4 states X" | Theorem 1.4 states Y | ❌ No |
-| "Proved in [cite]" | No proof, just stated | ⚠️ Partial |
+| Sentence Claim | Reference Says | Match? | Confidence |
+|----------------|----------------|--------|------------|
+| "Z_t(U) finite iff U ∩ supp bounded" | "Y_t(U) < ∞ a.s. iff U ∩ supp(Λ,μ) bounded" | ✅ Yes (notation differs) | ✅ Verified |
+| "Theorem 1.4 states X" | Theorem 1.4 states Y | ❌ No | ❌ Issue |
+| "Proved in [cite]" | No proof, just stated | ⚠️ Partial | ⚠️ Partial |
+| Could not find theorem | — | ❓ Unknown | ❓ Uncertain |
+
+---
+
+### Step 5: Write Assessment with Confidence Level
+
+**✅ Verified (exact match):**
+```latex
+\footnote{\textbf{[AI]} Citation: Claims \cite{MR4698025} Theorem 1.4(v) proves $L^1$ 
+convergence. Verification: Opened PDF, theorem on p.12 states 
+$(\int_U v_t)^{-1} Y_t(U) \to 1$ in $L^1$. Match: Exact. Our $Z_t$ = their $Y_t$ 
+(notation). ✅ Verified.}
+```
+
+**⚠️ Partial (related but not exact):**
+```latex
+\footnote{\textbf{[AI]} Citation: Claims \cite{MR4698025} Theorem 1.4 proves finiteness. 
+Verification: Theorem 1.4 states finiteness under additional hypothesis (bounded initial 
+trace). Our case: infinite initial trace. Match: Partial—hypothesis may not apply. 
+⚠️ Partial—check hypothesis applicability.}
+```
+
+**❓ Uncertain (could not verify):**
+```latex
+\footnote{\textbf{[AI]} Citation: Claims \cite{MR4698025} Theorem 1.4(v) proves $L^1$ 
+convergence. Verification: Searched MR4698025.pdf for "Theorem 1.4" and "$L^1$" but 
+could not locate exact statement. ❓ Not verified—please manually check.}
+```
+
+**❌ Issue (mismatch):**
+```latex
+\footnote{\textbf{[AI]} Citation Issue: Claims \cite{MR4698025} Theorem 1.4 proves $L^1$ 
+convergence. Verification: Theorem 1.4 actually proves convergence in probability, not 
+$L^1$. $L^1$ requires uniform integrability (see Remark 1.6). ❌ Mismatch—revise claim.}
+```
 
 ---
 

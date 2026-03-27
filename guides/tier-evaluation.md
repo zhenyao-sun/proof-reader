@@ -16,7 +16,7 @@
 
 ## 🔍 TIER 1: FORMAL CORRECTNESS
 
-**ALWAYS CHECK. ALWAYS FLAG ISSUES.**
+**ALWAYS CHECK. ALWAYS FLAG ISSUES. EXPRESS CONFIDENCE USING ✅/⚠️/❓/❌.**
 
 ### What to Check
 
@@ -32,7 +32,7 @@ Problem: "Intersection local time" used but never defined.
 
 Footnote:
 \footnote{\textbf{[AI]} Tier 1 Issue: "Intersection local time" undefined. 
-Add definition or cite reference (e.g., Rosen 1987).}
+Add definition or cite reference (e.g., Rosen 1987). ❌ Issue found.}
 ```
 
 **How to Fix:**
@@ -55,12 +55,16 @@ You:
 1. Open MR4698025.pdf
 2. Read Theorem 1.4
 3. Verify claim matches
+4. Quote the exact statement from the source
 
 Footnote (if verified):
-\footnote{\textbf{[AI]} Citation: \cite{MR4698025} Theorem 1.4 verified. Accurate. No issues.}
+\footnote{\textbf{[AI]} Citation: \cite{MR4698025} Theorem 1.4 verified. 
+Their statement: "Y_t(U) < ∞ iff U ∩ supp(Λ,μ) bounded". 
+Our Z_t = their Y_t (notation). ✅ Verified.}
 
 Footnote (if mismatch):
-\footnote{\textbf{[AI]} Tier 1 Issue: \cite{MR4698025} Theorem 1.4 states X, not Y. Claim incorrect.}
+\footnote{\textbf{[AI]} Tier 1 Issue: \cite{MR4698025} Theorem 1.4 states X, not Y. 
+Claim incorrect. ❌ Issue found.}
 ```
 
 ---
@@ -77,7 +81,8 @@ Problem: No connection shown between X bounded and Y converging.
 
 Footnote:
 \footnote{\textbf{[AI]} Tier 1 Issue: Logical gap. "Therefore" not justified. 
-Add: "Since X bounded implies Y bounded, and bounded martingales converge..."}
+Add: "Since X bounded implies Y bounded, and bounded martingales converge..." 
+❌ Issue found.}
 ```
 
 ---
@@ -93,10 +98,50 @@ Theorem 2.5: "Y holds by Lemma 3.1"
 
 Footnote:
 \footnote{\textbf{[AI]} Tier 1 Issue: Circular reasoning. Lemma 3.1 uses Theorem 2.5 
-which uses Lemma 3.1. Break cycle.}
+which uses Lemma 3.1. Break cycle. ❌ Issue found.}
 ```
 
 ---
+
+#### 5. Quantifier Scope Violations
+
+**Question:** Are variables used outside their scope?
+
+**Example Issue:**
+```latex
+Sentence: "For every $x \in \mathbb R$, we have $f(x) > 0$. Thus, $f(x) > 0$ for all $x$."
+
+Problem: Second "x" might be ambiguous (which x?)
+
+Footnote:
+\footnote{\textbf{[AI]} Tier 1 Issue: Quantifier scope unclear. 
+Revise: "Thus, f is positive." ❌ Issue found.}
+```
+
+---
+
+#### 6. Mathematical Questions (NEW - CRITICAL)
+
+**Ask these questions for EVERY sentence:**
+
+| Question | Why It Matters | Example |
+|----------|----------------|---------|
+| "Does this claim follow from previous statements?" | Detects logical gaps | "X bounded. Therefore Y converges." → What theorem? |
+| "Are the hypotheses of cited theorems satisfied?" | Prevents misapplication | Citing Theorem requiring finite measure to infinite measure case |
+| "Is the notation consistent with definitions?" | Catches subtle errors | $W_t$ vs $B_t$ for Brownian motion |
+| "Does this equation have all necessary terms?" | Detects missing physics | PDE without reaction term |
+| "Is this an approximation or exact?" | Clarifies claim strength | Mean-field vs rigorous result |
+
+**Example:**
+```latex
+Sentence: "The CDI rate is independent of $\Phi$ (ordinary branching)."
+
+Footnote:
+\footnote{\textbf{[AI]} Tier 1 Mathematical Question: Why independent of $\Phi$? 
+Mechanism: Near $t=0$, $v\to\infty$, so $\Psi(v) \sim v^2$ dominates $\Phi(v) \sim v$. 
+But is this rigorous for infinite initial population? 
+Check Lemma 1.8 for proof. ⚠️ Plausible but relies on unverified lemma.}
+```
 
 #### 5. Quantifier Scope Violations
 
