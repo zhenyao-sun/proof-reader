@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Proofreading Session State Manager
+# Proofreading Session State Manager (Fixed for Project-Local State)
 #
 # Manages the state JSON file for proof-reader workflow.
 # Tracks current line, state machine status, and waiting state.
@@ -16,8 +16,15 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STATE_FILE="$SCRIPT_DIR/state.json"
 TEMPLATE_FILE="$SCRIPT_DIR/state.template.json"
+
+# Function to get project-local state file path
+get_state_file() {
+    local tex_file="$1"
+    local tex_dir="$(dirname "$tex_file")"
+    local state_dir="$tex_dir/.proofreading"
+    echo "$state_dir/state.json"
+}
 
 case "$1" in
     init)
@@ -26,11 +33,20 @@ case "$1" in
             echo "Error: Usage: state.sh init <tex_file>"
             exit 1
         fi
+
+        # Resolve absolute path for TEX_FILE
+        TEX_FILE="$(cd "$(dirname "$TEX_FILE")" && pwd)/$(basename "$TEX_FILE")"
+        
+        STATE_FILE="$(get_state_file "$TEX_FILE")"
+        STATE_DIR="$(dirname "$STATE_FILE")"
         
         SESSION_ID="$(date +%Y%m%d-%H%M%S)-proofread"
         PDF_FILE="${TEX_FILE%.tex}.pdf"
         TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        
+
+        # Create state directory
+        mkdir -p "$STATE_DIR"
+
         # Copy template or create new
         if [ -f "$TEMPLATE_FILE" ]; then
             cp "$TEMPLATE_FILE" "$STATE_FILE"
@@ -50,7 +66,7 @@ case "$1" in
 }
 EOF
         fi
-        
+
         # Update with session info
         python3 << PYTHON
 import json
@@ -67,26 +83,31 @@ data['waiting_for_confirmation'] = False
 with open('$STATE_FILE', 'w') as f:
     json.dump(data, f, indent=4)
 PYTHON
-        
+
         echo "✅ Proofreading session initialized: $SESSION_ID"
         echo "   TeX file: $TEX_FILE"
         echo "   PDF file: $PDF_FILE"
         echo "   State file: $STATE_FILE"
         ;;
-    
+
     update)
-        KEY="$2"
-        VALUE="$3"
-        if [ -z "$KEY" ] || [ -z "$VALUE" ]; then
-            echo "Error: Usage: state.sh update <key> <value>"
+        TEX_FILE="$2"
+        KEY="$3"
+        VALUE="$4"
+        if [ -z "$TEX_FILE" ] || [ -z "$KEY" ] || [ -z "$VALUE" ]; then
+            echo "Error: Usage: state.sh update <tex_file> <key> <value>"
             exit 1
         fi
-        
+
+        # Resolve absolute path for TEX_FILE
+        TEX_FILE="$(cd "$(dirname "$TEX_FILE")" && pwd)/$(basename "$TEX_FILE")"
+        STATE_FILE="$(get_state_file "$TEX_FILE")"
+
         if [ ! -f "$STATE_FILE" ]; then
             echo "Error: No active session. Run 'state.sh init' first."
             exit 1
         fi
-        
+
         python3 << PYTHON
 import json
 with open('$STATE_FILE', 'r') as f:
@@ -119,22 +140,27 @@ data['timestamp'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
 with open('$STATE_FILE', 'w') as f:
     json.dump(data, f, indent=4)
 PYTHON
-        
+
         echo "✅ Updated: $KEY = $VALUE"
         ;;
-    
+
     get)
-        KEY="$2"
-        if [ -z "$KEY" ]; then
-            echo "Error: Usage: state.sh get <key>"
+        TEX_FILE="$2"
+        KEY="$3"
+        if [ -z "$TEX_FILE" ] || [ -z "$KEY" ]; then
+            echo "Error: Usage: state.sh get <tex_file> <key>"
             exit 1
         fi
-        
+
+        # Resolve absolute path for TEX_FILE
+        TEX_FILE="$(cd "$(dirname "$TEX_FILE")" && pwd)/$(basename "$TEX_FILE")"
+        STATE_FILE="$(get_state_file "$TEX_FILE")"
+
         if [ ! -f "$STATE_FILE" ]; then
             echo "No active session"
             exit 1
         fi
-        
+
         python3 << PYTHON
 import json
 with open('$STATE_FILE', 'r') as f:
@@ -151,8 +177,18 @@ if current is not None:
     print(current)
 PYTHON
         ;;
-    
+
     close)
+        TEX_FILE="$2"
+        if [ -z "$TEX_FILE" ]; then
+            echo "Error: Usage: state.sh close <tex_file>"
+            exit 1
+        fi
+
+        # Resolve absolute path for TEX_FILE
+        TEX_FILE="$(cd "$(dirname "$TEX_FILE")" && pwd)/$(basename "$TEX_FILE")"
+        STATE_FILE="$(get_state_file "$TEX_FILE")"
+
         if [ -f "$STATE_FILE" ]; then
             python3 << PYTHON
 import json
@@ -170,24 +206,34 @@ PYTHON
             echo "No active session to close"
         fi
         ;;
-    
+
     status)
+        TEX_FILE="$2"
+        if [ -z "$TEX_FILE" ]; then
+            echo "Error: Usage: state.sh status <tex_file>"
+            exit 1
+        fi
+
+        # Resolve absolute path for TEX_FILE
+        TEX_FILE="$(cd "$(dirname "$TEX_FILE")" && pwd)/$(basename "$TEX_FILE")"
+        STATE_FILE="$(get_state_file "$TEX_FILE")"
+
         if [ -f "$STATE_FILE" ]; then
             cat "$STATE_FILE"
         else
             echo "No active proofreading session"
         fi
         ;;
-    
+
     *)
         echo "Usage: state.sh {init|update|get|close|status}"
         echo ""
         echo "Commands:"
         echo "  init <tex_file>     Initialize new proofreading session"
-        echo "  update <key> <val>  Update state value"
-        echo "  get <key>           Get state value"
-        echo "  close               Close session"
-        echo "  status              Show full state"
+        echo "  update <tex_file> <key> <val>  Update state value"
+        echo "  get <tex_file> <key>           Get state value"
+        echo "  close <tex_file>               Close session"
+        echo "  status <tex_file>              Show full state"
         exit 1
         ;;
 esac

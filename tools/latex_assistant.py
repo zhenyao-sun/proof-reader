@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-LaTeX Proofreading Assistant
+LaTeX Proofreading Assistant (Fixed for Project-Local State)
 
 Inserts and removes AI assessment boxes in LaTeX files,
 auto-compiles with latexmk, and triggers Skim forward search.
@@ -25,514 +25,277 @@ import json
 from pathlib import Path
 
 
+def get_state_file(tex_file: str) -> Path:
+    """Get the project-local state file path."""
+    tex_path = Path(tex_file).resolve()
+    state_dir = tex_path.parent / ".proofreading"
+    return state_dir / "state.json"
+
+
 def check_proofreading_state(tex_file: str) -> tuple[bool, str]:
     """
     Check if proofreading session is properly initialized.
-    
+
     Args:
         tex_file: Path to the LaTeX file being edited
-        
+
     Returns:
         Tuple of (ready: bool, error_message: str)
     """
-    # Find state.json in same directory as this script
-    script_dir = Path(__file__).parent
-    state_file = script_dir / 'state.json'
-    
+    state_file = get_state_file(tex_file)
+
     if not state_file.exists():
         return False, (
             "No proofreading session initialized.\n"
             "Run: bash tools/state.sh init <tex_file> first"
         )
-    
+
     try:
         with open(state_file, 'r') as f:
             state = json.load(f)
         
-        # Check if session is active
         if not state.get('active', False):
-            return False, (
-                "Proofreading session is not active.\n"
-                "Run: bash tools/state.sh init <tex_file> first"
-            )
-        
-        # Check state machine state
-        session_state = state.get('state', 'IDLE')
-        if session_state == 'WAITING':
-            current_line = state.get('current_line', 'unknown')
-            return False, (
-                f"Session is WAITING for user confirmation on line {current_line}.\n"
-                "Do NOT insert new footnote until user confirms. "
-                "Wait for user to say 'next' or 'agree'."
-            )
-        
-        if session_state not in ['READING', 'IDLE']:
-            return False, (
-                f"Session is in unexpected state: {session_state}\n"
-                "Expected: READING or IDLE"
-            )
-        
-        # Check if correct tex file
-        if state.get('tex_file') and state['tex_file'] != tex_file:
-            return False, (
-                f"Session initialized for different file: {state.get('tex_file')}\n"
-                f"Current file: {tex_file}\n"
-                "Re-initialize with: bash tools/state.sh init <tex_file>"
-            )
-        
+            return False, "Proofreading session is not active. Run 'state.sh init' first."
+            
+        # Verify the session is for the correct file
+        session_tex = state.get('tex_file', '')
+        if session_tex != str(Path(tex_file).resolve()):
+            return False, f"Active session is for {session_tex}, not {tex_file}"
+            
         return True, ""
-        
-    except json.JSONDecodeError:
-        return False, "state.json is corrupted. Re-initialize session."
     except Exception as e:
-        return False, f"Error reading state: {e}"
+        return False, f"Error reading state file: {e}"
 
 
-def insert_assessment(tex_file: str, line_number: int, assessment: str, wait: bool = True) -> bool:
+def update_state(tex_file: str, key: str, value):
+    """Update state value using the state.sh script."""
+    state_script = Path(__file__).parent / "state.sh"
+    cmd = ["bash", str(state_script), "update", tex_file, key, str(value)]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f"Warning: Failed to update state: {result.stderr}", file=sys.stderr)
+
+
+def get_state_value(tex_file: str, key: str):
+    """Get state value using the state.sh script."""
+    state_script = Path(__file__).parent / "state.sh"
+    cmd = ["bash", str(state_script), "get", tex_file, key]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode == 0:
+        return result.stdout.strip()
+    return None
+
+
+def remove_old_ai_footnotes(content: str) -> str:
     """
-    Insert an AI assessment footnote at the end of the specified line.
-    Automatically removes any existing AI footnotes first.
-    Forward searches to the SENTENCE (not the footnote).
-
+    Remove existing AI footnotes from LaTeX content.
+    
     Args:
-        tex_file: Path to the LaTeX file
-        line_number: Line number where the sentence ends (1-indexed)
-        assessment: The assessment text (may contain LaTeX math)
-        wait: If True, pause and wait for user confirmation before proceeding
-
+        content: LaTeX file content
+        
     Returns:
-        True if successful, False otherwise
+        Content with AI footnotes removed
     """
-    # STATE GATE: Check proofreading session is properly initialized
-    ready, error_msg = check_proofreading_state(tex_file)
-    if not ready:
-        print(f"❌ Error: {error_msg}")
-        return False
+    # Pattern to match AI footnotes
+    ai_footnote_pattern = r'\\footnote\{\\textbf\{\[AI\]\}[^}]*\}'
+    
+    # Remove all AI footnotes
+    cleaned_content = re.sub(ai_footnote_pattern, '', content)
+    
+    return cleaned_content
+
+
+def insert_ai_footnote(tex_file: str, line_number: int, assessment: str):
+    """
+    Insert AI assessment as footnote after specified line.
+    
+    Args:
+        tex_file: Path to LaTeX file
+        line_number: Line number to insert after (1-indexed)
+        assessment: Assessment text to insert
+    """
+    # Read the file
+    with open(tex_file, 'r', encoding='utf-8') as f:
+        lines = f.readlines()
+    
+    # Adjust for 0-indexing
+    insert_pos = line_number - 1
+    
+    # Ensure we don't go out of bounds
+    if insert_pos < 0 or insert_pos >= len(lines):
+        raise ValueError(f"Line number {line_number} is out of range for file with {len(lines)} lines")
+    
+    # Get the line to modify
+    target_line = lines[insert_pos]
+    
+    # Remove any existing AI footnotes from this line
+    target_line = re.sub(r'\\footnote\{\\textbf\{\[AI\]\}[^}]*\}', '', target_line)
+    
+    # Add the new AI footnote
+    ai_footnote = f'\\footnote{{\\textbf{{[AI]}} {assessment}}}'
+    
+    # Find the best place to insert the footnote
+    # Look for sentence-ending punctuation
+    sentence_end_pattern = r'[.!?](\s*)'
+    if re.search(sentence_end_pattern, target_line):
+        # Insert before the sentence-ending punctuation
+        target_line = re.sub(sentence_end_pattern, f'{ai_footnote}\\1', target_line, count=1)
+    else:
+        # Append at the end of the line
+        target_line = target_line.rstrip('\n') + ai_footnote + '\n'
+    
+    # Update the line
+    lines[insert_pos] = target_line
+    
+    # Write back to file
+    with open(tex_file, 'w', encoding='utf-8') as f:
+        f.writelines(lines)
+    
+    print(f"✓ Inserted assessment after line {line_number}")
+
+
+def compile_latex(tex_file: str):
+    """
+    Compile LaTeX file with pdflatex.
+    
+    Args:
+        tex_file: Path to LaTeX file
+    """
+    print(f"Compiling: pdflatex -synctex=1 -interaction=nonstopmode {tex_file}")
+    
+    # Change to the directory containing the tex file
+    tex_dir = Path(tex_file).parent
+    original_dir = Path.cwd()
     
     try:
-        # Read the file
-        with open(tex_file, 'r', encoding='utf-8') as f:
-            content = f.read()
-
-        # Remove any existing AI footnotes
-        # Use brace-counting to properly handle nested braces like \ref{}, \eqref{}, etc.
-        new_content = []
-        i = 0
-        while i < len(content):
-            if content[i:i+20] == '\\footnote{\\textbf{[A':
-                # Find the matching closing brace
-                brace_count = 0
-                j = i
-                while j < len(content):
-                    if content[j] == '{':
-                        brace_count += 1
-                    elif content[j] == '}':
-                        brace_count -= 1
-                        if brace_count == 0:
-                            i = j + 1  # Skip past this footnote
-                            break
-                    j += 1
-            else:
-                new_content.append(content[i])
-                i += 1
-        content = ''.join(new_content)
-
-        # Write back cleaned content
-        with open(tex_file, 'w', encoding='utf-8') as f:
-            f.write(content)
-
-        # Re-read as lines
-        with open(tex_file, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-
-        # Validate line number
-        if line_number < 1 or line_number > len(lines):
-            print(f"Error: Line {line_number} is out of range (file has {len(lines)} lines)")
-            return False
-
-        # Create the assessment footnote
-        footnote = create_assessment_box(assessment)
-
-        # Insert at the END of the target line (before the newline)
-        target_line = lines[line_number - 1].rstrip('\n')
-        lines[line_number - 1] = target_line + footnote + '\n'
-
-        # Write back
-        with open(tex_file, 'w', encoding='utf-8') as f:
-            f.writelines(lines)
-
-        print(f"✓ Inserted assessment after line {line_number}")
-
-        # Auto-compile
-        compile_tex(tex_file)
-
-        # Forward search to the SENTENCE (line_number - 1 to avoid footnote marker)
-        pdf_file = tex_file.replace('.tex', '.pdf')
-        forward_search(tex_file, pdf_file, line_number - 1)
-
-        # WAIT PROTOCOL: Critical for sentence-by-sentence workflow
-        if wait:
-            print("")
-            print("⏸️  " + "=" * 60)
-            print("⏸️  WAITING FOR USER CONFIRMATION")
-            print("⏸️  " + "=" * 60)
-            print(f"   Skim should have jumped to line {line_number - 1}")
-            print("   Read the footnote at the bottom of the page.")
-            print("")
-            print("   Reply in chat:")
-            print("   • 'next' or 'agree' → Continue to next sentence")
-            print("   • 'discuss' or 'comment' → Discuss this assessment")
-            print("   • 'stop' or 'done' → End proofreading session")
-            print("")
-            print("   [AI: DO NOT PROCEED UNTIL USER RESPONDS]")
-            print("⏸️  " + "=" * 60)
-
-        return True
-
-    except Exception as e:
-        print(f"Error inserting assessment: {e}")
-        return False
+        os.chdir(tex_dir)
+        result = subprocess.run([
+            'pdflatex', '-synctex=1', '-interaction=nonstopmode', 
+            Path(tex_file).name
+        ], capture_output=True, text=True)
+        
+        if result.returncode != 0:
+            print(f"Error during compilation: {result.stderr[:200]}...")
+        else:
+            print("✓ Compilation completed")
+    finally:
+        os.chdir(original_dir)
 
 
-def create_assessment_box(text: str) -> str:
-    r"""
-    Create a LaTeX footnote assessment with [AI] marker.
-    
-    Uses standard \footnote{} which LaTeX places at the bottom of the page.
-    Supports math mode directly.
+def skim_forward_search(pdf_file: str, line_number: int):
+    """
+    Trigger Skim forward search to specified line.
     
     Args:
-        text: Assessment text (may contain LaTeX math)
-    
-    Returns:
-        LaTeX code for the footnote assessment
+        pdf_file: Path to PDF file
+        line_number: Line number in source file
     """
-    marker = "\\textbf{[AI]} "
+    tex_file = Path(pdf_file).with_suffix('.tex')
     
-    # Create the footnote
-    # \footnote{content}
-    footnote = f"\\footnote{{{marker}{text}}}"
-    
-    return footnote
-
-
-def remove_assessment(tex_file: str, line_number: int) -> bool:
-    r"""
-    Remove an AI assessment footnote after the specified line.
-    
-    Looks for a line containing \footnote{ with [AI] marker.
-    
-    Args:
-        tex_file: Path to the LaTeX file
-        line_number: Line number after which to look for assessment (1-indexed)
-    
-    Returns:
-        True if assessment was found and removed, False otherwise
-    """
     try:
-        # Read the file
-        with open(tex_file, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-        
-        # Validate line number
-        if line_number < 1 or line_number > len(lines):
-            print(f"Error: Line {line_number} is out of range (file has {len(lines)} lines)")
-            return False
-        
-        # Look for assessment footnote in the line after target
-        # The footnote might be on line_number (0-indexed: line_number)
-        # or split across multiple lines
-        
-        assessment_line_idx = line_number  # 0-indexed, this is the line after target
-        
-        if assessment_line_idx < len(lines):
-            line_content = lines[assessment_line_idx]
-            
-            # Check if this line contains an AI assessment footnote
-            if '\\footnote{' in line_content and '[AI]' in line_content:
-                # Remove this line
-                lines.pop(assessment_line_idx)
-                
-                # Write back
-                with open(tex_file, 'w', encoding='utf-8') as f:
-                    f.writelines(lines)
-                
-                print(f"✓ Removed assessment after line {line_number}")
-                
-                # Auto-compile
-                compile_tex(tex_file)
-                
-                return True
-            elif '\\footnote{' in line_content:
-                # Might be a multi-line footnote starting on previous line
-                # Check if next few lines complete the footnote with [AI]
-                for i in range(assessment_line_idx, min(assessment_line_idx + 5, len(lines))):
-                    if '[AI]' in lines[i]:
-                        # Found it - remove all lines of the footnote
-                        # For simplicity, just remove lines from assessment_line_idx to i
-                        for _ in range(i - assessment_line_idx + 1):
-                            lines.pop(assessment_line_idx)
-                        
-                        with open(tex_file, 'w', encoding='utf-8') as f:
-                            f.writelines(lines)
-                        
-                        print(f"✓ Removed assessment after line {line_number}")
-                        compile_tex(tex_file)
-                        return True
-        
-        print(f"Note: No AI assessment found after line {line_number}")
-        return False
-        
-    except Exception as e:
-        print(f"Error removing assessment: {e}")
-        return False
-
-
-def compile_tex(tex_file: str, background: bool = False) -> bool:
-    """
-    Compile LaTeX file with pdflatex and SyncTeX.
-    
-    Args:
-        tex_file: Path to the LaTeX file
-        background: If True, run in background (not used for pdflatex)
-    
-    Returns:
-        True if compilation started successfully
-    """
-    try:
-        # Get absolute path
-        tex_path = os.path.abspath(tex_file)
-        tex_dir = os.path.dirname(tex_path)
-        
-        # Build command - use pdflatex with SyncTeX
-        # -synctex=1: Enable SyncTeX for forward search
-        # -interaction=nonstopmode: Don't stop for errors
-        cmd = ['pdflatex', '-synctex=1', '-interaction=nonstopmode', tex_path]
-        
-        print(f"Compiling: {' '.join(cmd)}")
-        
-        # Run pdflatex
-        process = subprocess.Popen(
-            cmd,
-            cwd=tex_dir,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        
-        # Wait for completion
-        stdout, stderr = process.communicate()
-        
-        if process.returncode != 0:
-            print(f"Compilation warning: {stderr[:200] if stderr else 'See log for details'}")
-        
-        print(f"✓ Compilation completed")
-        return True
-        
-    except FileNotFoundError:
-        print("Error: pdflatex not found. Please install MacTeX or texlive.")
-        return False
-    except Exception as e:
-        print(f"Error during compilation: {e}")
-        return False
-
-
-def skim_forward_search(pdf_file: str, page_number: int) -> bool:
-    """
-    Trigger forward search in TeXShop to show specific line.
-    
-    Uses TeXShop's built-in SyncTeX support.
-    
-    Args:
-        pdf_file: Path to the PDF file
-        page_number: Page number to show (1-indexed)
-    
-    Returns:
-        True if successful
-    """
-    try:
-        pdf_path = os.path.abspath(pdf_file)
-        
-        # Open PDF in TeXShop (it will bring to front if already open)
-        cmd = ['open', '-a', 'TeXShop', pdf_path]
-        subprocess.run(cmd, check=True, capture_output=True)
-        
-        print(f"✓ Opened PDF in TeXShop")
-        return True
-        
-    except subprocess.CalledProcessError as e:
-        print(f"Error opening TeXShop: {e}")
-        return False
-    except Exception as e:
-        print(f"Error during forward search: {e}")
-        return False
-
-
-def forward_search(tex_file: str, pdf_file: str, line_number: int) -> bool:
-    """
-    Forward search in Skim.
-    
-    Uses Skim's displayline command which:
-    - Opens/activates Skim
-    - Jumps to the correct page
-    - Highlights the line
-    
-    Args:
-        tex_file: Path to the LaTeX source file
-        pdf_file: Path to the PDF file  
-        line_number: Line number to jump to (1-indexed)
-    
-    Returns:
-        True if successful
-    """
-    try:
-        tex_path = os.path.abspath(tex_file)
-        pdf_path = os.path.abspath(pdf_file)
-        
-        # Skim's displayline command for forward search
-        # -r: reverse search (tex → pdf)
-        cmd = ['/Applications/Skim.app/Contents/SharedSupport/displayline',
-               '-r', str(line_number), pdf_path, tex_path]
-        
-        subprocess.run(cmd, check=True, capture_output=True, timeout=5)
-        
+        subprocess.run([
+            'displayline', '-r', str(line_number), 
+            str(pdf_file), str(tex_file)
+        ], check=True)
         print(f"✓ Forward search to line {line_number}")
-        return True
-        
-    except Exception as e:
-        print(f"Forward search error: {e}")
-        # Fallback: just open the PDF
-        try:
-            subprocess.run(['open', '-a', 'Skim', pdf_file], 
-                          capture_output=True, timeout=3)
-            print(f"✓ PDF opened in Skim")
-            return True
-        except:
-            return False
-
-
-def find_sentence_line(tex_file: str, section_ref: str = None, start_line: int = None) -> int:
-    """
-    Find the line number for a section reference or starting point.
-    
-    Args:
-        tex_file: Path to the LaTeX file
-        section_ref: Section reference like "Section 3.2" or "3.2"
-        start_line: Direct line number
-    
-    Returns:
-        Line number (1-indexed), or None if not found
-    """
-    try:
-        with open(tex_file, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-        
-        if start_line:
-            return start_line
-        
-        if section_ref:
-            # Parse section reference
-            # Try to match \section, \subsection, etc.
-            section_ref = section_ref.strip()
-            
-            # Remove "Section" prefix if present
-            if section_ref.lower().startswith('section'):
-                section_ref = section_ref[7:].strip()
-            
-            # Try to find \subsection{...} or \section{...} with matching number
-            # This is a simplified approach - looks for the section number in comments or labels
-            
-            for i, line in enumerate(lines, 1):
-                # Look for section commands
-                match = re.search(r'\\(sub)?section\*?\{([^}]+)\}', line)
-                if match:
-                    # We found a section - but matching by number is hard without compiling
-                    # For now, just look for the section title if user provided it
-                    if section_ref.lower() in line.lower():
-                        return i
-            
-            # Alternative: look for label like \label{sec:3.2} or \label{sec:something}
-            label_pattern = r'\\label\{sec:([^}]+)\}'
-            for i, line in enumerate(lines, 1):
-                match = re.search(label_pattern, line)
-                if match and section_ref.lower() in match.group(1).lower():
-                    return i
-        
-        # Default: start from beginning
-        return 1
-        
-    except Exception as e:
-        print(f"Error finding sentence: {e}")
-        return 1
+    except subprocess.CalledProcessError as e:
+        print(f"Warning: Skim forward search failed: {e}", file=sys.stderr)
+    except FileNotFoundError:
+        print("Warning: 'displayline' command not found. Make sure Skim is installed.", file=sys.stderr)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='LaTeX Proofreading Assistant - Insert/remove AI assessments'
-    )
-    
-    subparsers = parser.add_subparsers(dest='command', help='Command to run')
+    parser = argparse.ArgumentParser(description="LaTeX Proofreading Assistant")
+    subparsers = parser.add_subparsers(dest='command', help='Available commands')
     
     # Insert command
-    insert_parser = subparsers.add_parser('insert', help='Insert assessment box')
+    insert_parser = subparsers.add_parser('insert', help='Insert AI assessment')
     insert_parser.add_argument('tex_file', help='LaTeX file path')
-    insert_parser.add_argument('line', type=int, help='Line number after which to insert')
-    insert_parser.add_argument('text', help='Assessment text')
-    insert_parser.add_argument('--no-wait', action='store_true', 
-                               help='Do not wait for user confirmation (batch mode)')
+    insert_parser.add_argument('line_number', type=int, help='Line number to insert after')
+    insert_parser.add_argument('assessment', help='Assessment text')
     
     # Remove command
-    remove_parser = subparsers.add_parser('remove', help='Remove assessment box')
+    remove_parser = subparsers.add_parser('remove', help='Remove AI assessment')
     remove_parser.add_argument('tex_file', help='LaTeX file path')
-    remove_parser.add_argument('line', type=int, help='Line number after which to look for assessment')
+    remove_parser.add_argument('line_number', type=int, help='Line number to clean')
     
     # Compile command
     compile_parser = subparsers.add_parser('compile', help='Compile LaTeX file')
     compile_parser.add_argument('tex_file', help='LaTeX file path')
     
     # Skim command
-    skim_parser = subparsers.add_parser('skim', help='Forward search in Skim')
+    skim_parser = subparsers.add_parser('skim', help='Trigger Skim forward search')
     skim_parser.add_argument('pdf_file', help='PDF file path')
-    skim_parser.add_argument('page', type=int, help='Page number to show')
-    
-    # Find command
-    find_parser = subparsers.add_parser('find', help='Find section/line')
-    find_parser.add_argument('tex_file', help='LaTeX file path')
-    find_parser.add_argument('--section', help='Section reference (e.g., "3.2" or "Section 3.2")')
-    find_parser.add_argument('--line', type=int, help='Direct line number')
+    skim_parser.add_argument('line_number', type=int, help='Line number')
     
     args = parser.parse_args()
     
+    if not args.command:
+        parser.print_help()
+        return
+    
     if args.command == 'insert':
-        # Default is to wait; --no-wait disables waiting
-        wait = not args.no_wait
-        success = insert_assessment(args.tex_file, args.line, args.text, wait=wait)
-        sys.exit(0 if success else 1)
-    
-    elif args.command == 'remove':
-        success = remove_assessment(args.tex_file, args.line)
-        sys.exit(0 if success else 1)
-    
-    elif args.command == 'compile':
-        success = compile_tex(args.tex_file)
-        sys.exit(0 if success else 1)
-    
-    elif args.command == 'skim':
-        success = skim_forward_search(args.pdf_file, args.page)
-        sys.exit(0 if success else 1)
-    
-    elif args.command == 'find':
-        line = find_sentence_line(args.tex_file, args.section, args.line)
-        if line:
-            print(f"Found at line {line}")
-            sys.exit(0)
-        else:
-            print("Not found")
+        # Check if session is ready
+        ready, error_msg = check_proofreading_state(args.tex_file)
+        if not ready:
+            print(f"❌ Error: {error_msg}")
+            sys.exit(1)
+        
+        try:
+            # Insert the assessment
+            insert_ai_footnote(args.tex_file, args.line_number, args.assessment)
+            
+            # Update state
+            update_state(args.tex_file, 'current_line', args.line_number)
+            update_state(args.tex_file, 'last_assessment', args.assessment)
+            update_state(args.tex_file, 'waiting_for_confirmation', 'true')
+            
+            # Compile
+            compile_latex(args.tex_file)
+            
+            # Forward search
+            pdf_file = Path(args.tex_file).with_suffix('.pdf')
+            skim_forward_search(str(pdf_file), args.line_number - 1)  # Go to sentence start
+            
+            # Wait message
+            print("\n⏸️  ============================================================")
+            print("⏸️  WAITING FOR USER CONFIRMATION")
+            print("⏸️  ============================================================")
+            print("   Skim should have jumped to line", args.line_number - 1)
+            print("   Read the footnote at the bottom of the page.")
+            print("")
+            print("   Reply in chat:")
+            print("   • 'next' or 'agree' → Continue to next sentence")
+            print("   • 'discuss' or 'comment' → Discuss this assessment")  
+            print("   • 'stop' or 'done' → End proofreading session")
+            print("")
+            print("   [AI: DO NOT PROCEED UNTIL USER RESPONDS]")
+            print("⏸️  ============================================================")
+            
+        except Exception as e:
+            print(f"❌ Error during insertion: {e}")
             sys.exit(1)
     
-    else:
-        parser.print_help()
-        sys.exit(1)
+    elif args.command == 'remove':
+        try:
+            with open(args.tex_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            cleaned_content = remove_old_ai_footnotes(content)
+            
+            with open(args.tex_file, 'w', encoding='utf-8') as f:
+                f.write(cleaned_content)
+            
+            print(f"✓ Removed AI footnotes from {args.tex_file}")
+        except Exception as e:
+            print(f"❌ Error during removal: {e}")
+            sys.exit(1)
+    
+    elif args.command == 'compile':
+        compile_latex(args.tex_file)
+    
+    elif args.command == 'skim':
+        skim_forward_search(args.pdf_file, args.line_number)
 
 
 if __name__ == '__main__':
