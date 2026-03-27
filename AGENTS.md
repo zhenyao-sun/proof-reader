@@ -1,4 +1,4 @@
-# Proof-Read-a-Sentence: LaTeX+Skim Workflow
+# Proof-Reader: LaTeX+Skim Workflow
 
 **Version**: 7.0 (Restructured)
 **Type**: Hybrid LaTeX+Skim+Chat workflow
