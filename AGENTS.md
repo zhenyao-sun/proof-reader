@@ -6,6 +6,23 @@
 
 **Read this FIRST. Violate these NEVER.**
 
+---
+
+## 🧠 Epistemology Alignment
+
+This workflow implements the user's epistemic standards from:
+
+| Epistemology File | Implementation in Proof-Reader |
+|-------------------|-------------------------------|
+| **`../../epistemology/definitions.md`** | "Rigor" = every assumption stated, all steps justified, citations verified |
+| **`../../epistemology/evidence.md`** | Citation verification: open PDF, find exact theorem, quote statement |
+| **`../../epistemology/uncertainty.md`** | Use ✅/⚠️/❓/❌ confidence disclosure; admit uncertainty explicitly |
+| **`../../epistemology/error-ignorance.md`** | Prefer admitting "NOT verified" over false verification |
+
+**Guiding Principle:** Epistemic primacy — preserving rigor takes priority over speed.
+
+---
+
 | # | Rule | Why |
 |---|------|-----|
 | 1️⃣ | **ONE footnote at a time** | Multiple footnotes break the workflow |
